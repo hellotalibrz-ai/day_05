@@ -1,0 +1,24 @@
+- id: RB-001
+  title: Memory leak - steady heap growth, OOM restarts
+  symptoms: memory utilization climbing steadily without recovery, heap growth, garbage collection pauses, OOMKilled containers, latency rising slowly
+  diagnosis: Compare memory over the last hour against the deploy marker. Check heap dump / GC logs for retained objects growing monotonically.
+  fix: Perform a rolling restart of the affected service pods, then open a ticket for the owning team with the heap profile.
+  action: restart_service
+  owner: platform-oncall
+  source: seed
+- id: RB-002
+  title: Bad deploy - error rate spike right after release
+  symptoms: error rate spike immediately after deployment, HTTP 500 responses, new release version, regression, exceptions in new code path
+  diagnosis: Check deploy history for a release within the last 30 minutes. Compare error signature before and after.
+  fix: Roll back to the previous known-good release and freeze further deploys until the owning team signs off.
+  action: rollback_deploy
+  owner: release-eng
+  source: seed
+- id: RB-003
+  title: Database connection pool exhaustion
+  symptoms: database connection pool saturated, timeouts waiting for connection, queue depth growing, latency p95 high, too many connections, pool utilization near 100
+  diagnosis: Check pool utilization and number of idle-in-transaction sessions. Look for slow queries holding connections.
+  fix: Increase the connection pool size by 50 percent and terminate idle-in-transaction sessions older than 5 minutes.
+  action: scale_db_pool
+  owner: dba-oncall
+  source: seed

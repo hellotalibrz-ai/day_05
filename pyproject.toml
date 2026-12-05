@@ -1,0 +1,23 @@
+[project]
+name = "aiops-agents"
+version = "0.1.0"
+description = "Observability -> SRE -> RCA -> Human incident agents with a RAG chatbot and live dashboard"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic>=2",
+    "openai",
+    "python-dotenv",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

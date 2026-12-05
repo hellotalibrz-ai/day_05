@@ -1,0 +1,5 @@
+.env
+data/events.db
+__pycache__/
+.pytest_cache/
+.venv/

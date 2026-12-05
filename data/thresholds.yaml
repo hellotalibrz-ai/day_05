@@ -1,0 +1,9 @@
+# Observability agent thresholds. A breach must be sustained for `breach_ticks` consecutive ticks.
+breach_ticks: 3
+metrics:
+  cpu_pct:          {label: "CPU %",              warn: 75,  crit: 90,  unit: "%"}
+  memory_pct:       {label: "Memory %",           warn: 80,  crit: 92,  unit: "%"}
+  latency_p95_ms:   {label: "Latency p95",        warn: 450, crit: 900, unit: "ms"}
+  error_rate_pct:   {label: "Error rate",         warn: 2.0, crit: 5.0, unit: "%"}
+  queue_depth:      {label: "Queue depth",        warn: 300, crit: 700, unit: ""}
+  db_pool_util_pct: {label: "DB pool utilization", warn: 85,  crit: 95,  unit: "%"}

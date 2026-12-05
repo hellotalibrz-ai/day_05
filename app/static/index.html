@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIOps Agents - Observability / SRE / RCA</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0b0c0e; --panel:#181b1f; --panel2:#1f2329; --line:#2c3235; --text:#efefef; --muted:#9c9c9c;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#9887ef;
+  --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
+.pill{padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.pill.ok::before{content:"● ";color:var(--good)} .pill.bad::before{content:"▲ ";color:var(--crit)} .pill.warn::before{content:"◆ ";color:var(--warn)}
+nav{display:flex;gap:2px;margin-left:16px}
+nav button{background:none;border:0;color:var(--muted);padding:10px 14px;cursor:pointer;font:inherit;border-bottom:2px solid transparent}
+nav button.active{color:var(--text);border-bottom-color:var(--s2)}
+nav button:hover{color:var(--text)}
+nav .badge{background:var(--crit);color:#fff;border-radius:9px;padding:0 6px;font-size:10px;margin-left:4px}
+main{padding:14px 16px}
+.tab{display:none}.tab.active{display:block}
+.grid{display:grid;gap:12px}
+.g6{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0}
+.panel h3{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.panel h3 .v{color:var(--text);font-size:12px}
+.stat .big{font-size:30px;font-weight:600}
+.stat .sub{font-size:11px;color:var(--muted)}
+button.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 10px;cursor:pointer;font:inherit}
+button.btn:hover{border-color:var(--s1)} button.btn.primary{background:#1757ac;border-color:#1b64be}
+button.btn.danger{border-color:var(--crit)} button.btn:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{background:#0f1114;color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 7px;font:inherit;width:100%}
+textarea{min-height:54px;resize:vertical}
+label{display:block;font-size:11px;color:var(--muted);margin:6px 0 2px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chart{position:relative}
+.chart svg{width:100%;height:150px;display:block}
+.tip{position:absolute;pointer-events:none;background:#0b0c0e;border:1px solid var(--line);padding:3px 7px;border-radius:3px;font-size:11px;white-space:nowrap;display:none;z-index:3}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:2px}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.tag{display:inline-block;padding:0 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:6px;border:1px solid}
+.st{font-weight:600}.st.pass{color:var(--good)}.st.fail{color:var(--crit)}.st.na{color:var(--muted)}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;height:62vh;min-width:0}
+.lane header{position:static;background:var(--panel2);padding:8px 10px;border-radius:4px 4px 0 0;display:flex;justify-content:space-between;align-items:center}
+.lane .feed{overflow:auto;padding:6px 8px;flex:1;font-size:12px}
+.ev{padding:4px 0;border-bottom:1px dashed #262a2f;word-break:break-word}
+.ev .t{color:var(--muted);font-size:10px;margin-right:6px}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.node{padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);min-width:120px;text-align:center}
+.node.on{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1)} .node.done{border-color:var(--good)}
+.arrow{color:var(--muted)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px;margin:6px 0}
+details summary{cursor:pointer;color:var(--muted)}
+pre{white-space:pre-wrap;word-break:break-word;margin:4px 0;font-size:11px;color:#c8c8c8}
+.chat{height:56vh;overflow:auto;padding:6px}
+.msg{margin:8px 0;padding:8px 10px;border-radius:6px;max-width:80%;white-space:pre-wrap}
+.msg.u{background:#1757ac;margin-left:auto}.msg.a{background:var(--panel2);border:1px solid var(--line)}
+.src{display:inline-block;margin:4px 4px 0 0;padding:1px 7px;border:1px solid var(--line);border-radius:10px;font-size:11px;color:var(--muted)}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px;margin-bottom:8px}
+.kpi .n{font-size:11px;color:var(--muted)} .kpi .val{font-size:22px;font-weight:600}
+.kpi .tg{font-size:11px;color:var(--muted)}
+h2{font-size:14px;margin:16px 0 8px;font-weight:600}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1000px){.lanes{grid-template-columns:1fr 1fr}.kpi-grid,.cols{grid-template-columns:1fr}}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>AIOps Agents</h1>
+  <span id="pill-mode" class="pill">...</span>
+  <span id="pill-fault" class="pill ok">no active fault</span>
+  <span class="pill" id="pill-model"></span>
+  <nav id="nav">
+    <button data-tab="dash" class="active">Live Dashboard</button>
+    <button data-tab="agents">Agent Live View</button>
+    <button data-tab="kpi">KPI Evaluation</button>
+    <button data-tab="chat">Chatbot</button>
+    <button data-tab="hitl">Runbook &amp; HITL <span id="hitl-badge" class="badge" style="display:none">0</span></button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ LIVE DASHBOARD ============ -->
+<section id="tab-dash" class="tab active">
+  <div class="panel" style="margin-bottom:12px">
+    <div class="row">
+      <b>Inject synthetic scenario:</b>
+      <span id="scen-btns" class="row"></span>
+      <span style="flex:1"></span>
+      <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="auto-run" style="width:auto"> auto-run every 45s</label>
+      <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="table-view" style="width:auto"> table view</label>
+    </div>
+    <div id="trig-msg" class="muted" style="margin-top:4px"></div>
+  </div>
+  <div class="grid g4" id="stats" style="margin-bottom:12px"></div>
+  <div class="grid g6" id="charts"></div>
+  <div id="table-wrap" style="display:none" class="panel"></div>
+  <h2>Incidents</h2>
+  <div class="panel"><table id="inc-table"><thead><tr><th>ID</th><th>Status</th><th>Breach</th><th>Owner</th><th>Path</th><th>Opened</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<!-- ============ AGENT LIVE VIEW ============ -->
+<section id="tab-agents" class="tab">
+  <div class="panel" style="margin-bottom:12px">
+    <h3><span>Active incident pipeline</span><span class="v" id="flow-inc">-</span></h3>
+    <div class="flow" id="flow"></div>
+  </div>
+  <div class="lanes" id="lanes"></div>
+</section>
+
+<!-- ============ KPI ============ -->
+<section id="tab-kpi" class="tab">
+  <div class="grid g4" id="kpi-summary"></div>
+  <div id="kpi-body"></div>
+</section>
+
+<!-- ============ CHAT ============ -->
+<section id="tab-chat" class="tab">
+  <div class="panel">
+    <h3><span>RAG chatbot - runbook + past incidents + live incident status</span></h3>
+    <div class="chat" id="chat"><div class="msg a">Ask about a failure mode, e.g. "What do I do when the DB connection pool is saturated?"</div></div>
+    <div class="row" style="margin-top:8px"><input id="chat-in" placeholder="Ask a question..." style="flex:1"><button class="btn primary" id="chat-send">Send</button></div>
+  </div>
+</section>
+
+<!-- ============ HITL / RUNBOOK ============ -->
+<section id="tab-hitl" class="tab">
+  <div class="cols">
+    <div>
+      <h2 style="margin-top:0">Awaiting human review</h2>
+      <div id="queue"><div class="muted">Nothing awaiting review.</div></div>
+      <h2>Reviewed incidents</h2>
+      <div class="panel"><table id="rev-table"><thead><tr><th>ID</th><th>Decision</th><th>Final cause</th><th>Truth</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div>
+      <h2 style="margin-top:0">Runbook</h2>
+      <div class="panel"><table id="rb-table"><thead><tr><th>ID</th><th>Title / fix</th><th>Action</th><th>Src</th></tr></thead><tbody></tbody></table></div>
+      <h2>Add runbook entry</h2>
+      <div class="panel" id="rb-form"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={metrics:[],incidents:{},events:[],runbook:[],th:null,actions:[],causes:{},scenarios:[],cfg:{},fault:null};
+const COL={cpu_pct:"--s1",memory_pct:"--s2",latency_p95_ms:"--s3",error_rate_pct:"--s5",queue_depth:"--s6",db_pool_util_pct:"--s4"};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmtT=ts=>new Date(ts*1000).toLocaleTimeString([], {hour12:false});
+const api=(p,o)=>fetch(p,o).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j});
+const post=(p,b)=>api(p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});
+const AG=[["observability","Observability","--s1"],["sre","Site Reliability","--s3"],["rca","Root Cause Analysis","--s6"],["human","Human / System","--s4"]];
+const STATUS_LABEL={detected:"detected",sre_investigating:"SRE investigating",escalated_rca:"escalated to RCA",awaiting_human:"awaiting human",resolved:"auto-resolved",closed:"closed by human"};
+
+/* ---------- tabs ---------- */
+$("#nav").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b)return;
+  $$("nav button").forEach(x=>x.classList.toggle("active",x===b));
+  $$(".tab").forEach(t=>t.classList.toggle("active",t.id==="tab-"+b.dataset.tab));
+  if(b.dataset.tab==="kpi")loadKpi(); if(b.dataset.tab==="dash")drawCharts(); if(b.dataset.tab==="hitl")renderHitl();};
+
+/* ---------- charts (inline SVG, one axis per chart) ---------- */
+function mkChart(key){
+  const m=S.th.metrics[key];
+  const el=document.createElement("div");el.className="panel";
+  el.innerHTML=`<h3><span>${esc(m.label)}</span><span class="v" id="cv-${key}">-</span></h3><div class="chart" id="ch-${key}"></div>
+   <div class="legend"><span><i style="border-color:${css(COL[key])}"></i>${esc(m.label)}</span><span><i style="border-color:${css("--warn")};border-top-style:dashed"></i>warn ${m.warn}${esc(m.unit)}</span><span><i style="border-color:${css("--crit")};border-top-style:dashed"></i>crit ${m.crit}${esc(m.unit)}</span></div>`;
+  $("#charts").appendChild(el);
+}
+function drawChart(key){
+  const host=$("#ch-"+key); if(!host||!host.offsetParent)return;
+  const m=S.th.metrics[key], pts=S.metrics.slice(-120), W=host.clientWidth||320,H=150,P={l:38,r:8,t:8,b:16};
+  if(!pts.length)return;
+  const vals=pts.map(p=>p[key]);
+  const hi=Math.max(m.crit*1.08,...vals), lo=0;
+  const x=i=>P.l+(W-P.l-P.r)*i/Math.max(1,pts.length-1), y=v=>P.t+(H-P.t-P.b)*(1-(v-lo)/(hi-lo));
+  const color=css(COL[key]);
+  let d=pts.map((p,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(p[key]).toFixed(1)).join("");
+  const area=d+`L${x(pts.length-1)} ${y(0)}L${x(0)} ${y(0)}Z`;
+  const ticks=[0,.5,1].map(f=>lo+(hi-lo)*f);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+  ticks.forEach(t=>svg+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(t)}" y2="${y(t)}" stroke="#2c3235" stroke-width="1"/><text x="${P.l-4}" y="${y(t)+3}" fill="#9c9c9c" font-size="9" text-anchor="end">${t>=100?Math.round(t):t.toFixed(0)}</text>`);
+  svg+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(m.warn)}" y2="${y(m.warn)}" stroke="${css("--warn")}" stroke-dasharray="4 3"/>`;
+  svg+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(m.crit)}" y2="${y(m.crit)}" stroke="${css("--crit")}" stroke-dasharray="4 3"/>`;
+  svg+=`<path d="${area}" fill="${color}" opacity=".12"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+  svg+=`<g id="hv-${key}" style="display:none"><line y1="${P.t}" y2="${H-P.b}" stroke="#9c9c9c"/><circle r="4" fill="${color}" stroke="#181b1f" stroke-width="2"/></g></svg><div class="tip" id="tp-${key}"></div>`;
+  host.innerHTML=svg;
+  const last=vals[vals.length-1], breach=last>=m.warn;
+  $("#cv-"+key).innerHTML=`<span style="color:${last>=m.crit?css("--crit"):breach?css("--warn"):"inherit"}">${breach?(last>=m.crit?"▲ CRIT ":"◆ WARN "):""}${last.toFixed(1)}${esc(m.unit)}</span>`;
+  const svgEl=host.querySelector("svg"), g=host.querySelector("#hv-"+key), tp=host.querySelector("#tp-"+key);
+  svgEl.onmousemove=e=>{const r=svgEl.getBoundingClientRect();const i=Math.max(0,Math.min(pts.length-1,Math.round(((e.clientX-r.left)/r.width*W-P.l)/(W-P.l-P.r)*(pts.length-1))));
+    const px=x(i)/W*r.width, py=y(pts[i][key])/H*r.height; g.style.display="";g.querySelector("line").setAttribute("x1",x(i));g.querySelector("line").setAttribute("x2",x(i));
+    const c=g.querySelector("circle");c.setAttribute("cx",x(i));c.setAttribute("cy",y(pts[i][key]));
+    tp.style.display="block";tp.textContent=`${fmtT(pts[i]._ts)}  ${pts[i][key]}${m.unit}`;tp.style.left=Math.min(px+8,r.width-130)+"px";tp.style.top=Math.max(0,py-26)+"px";};
+  svgEl.onmouseleave=()=>{g.style.display="none";tp.style.display="none"};
+}
+let raf=0; function drawCharts(){ if(raf)return; raf=requestAnimationFrame(()=>{raf=0;
+  if(!S.th)return; Object.keys(S.th.metrics).forEach(drawChart); renderTable(); }); }
+function renderTable(){
+  const on=$("#table-view").checked; $("#table-wrap").style.display=on?"":"none"; if(!on)return;
+  const keys=Object.keys(S.th.metrics);
+  $("#table-wrap").innerHTML=`<h3><span>Last 15 ticks (data table)</span></h3><table><thead><tr><th>Time</th>${keys.map(k=>`<th>${esc(S.th.metrics[k].label)}</th>`).join("")}</tr></thead><tbody>`+
+   S.metrics.slice(-15).reverse().map(p=>`<tr><td>${fmtT(p._ts)}</td>${keys.map(k=>`<td>${p[k]}</td>`).join("")}</tr>`).join("")+"</tbody></table>";
+}
+
+/* ---------- dashboard stats / incidents ---------- */
+function renderStats(){
+  const inc=Object.values(S.incidents);
+  const open=inc.filter(i=>!["resolved","closed"].includes(i.status)).length;
+  const auto=inc.filter(i=>i.resolved_by==="sre").length, wait=inc.filter(i=>i.status==="awaiting_human").length;
+  const tile=(n,v,sub,c)=>`<div class="panel stat"><h3>${n}</h3><div class="big" style="color:${c||"inherit"}">${v}</div><div class="sub">${sub}</div></div>`;
+  $("#stats").innerHTML=tile("Open incidents",(open?"▲ ":"● ")+open,open?"agents working":"all clear",open?css("--crit"):css("--good"))
+   +tile("Auto-resolved by SRE","✓ "+auto,"no human needed",css("--good"))
+   +tile("Awaiting human",(wait?"◆ ":"")+wait,wait?"review in Runbook & HITL tab":"queue empty",wait?css("--warn"):"inherit")
+   +tile("Total incidents",inc.length,`${S.scenarios.length-1} fault scenarios available`);
+  const f=S.fault, p=$("#pill-fault"); p.className="pill "+(f?"bad":"ok"); p.textContent=f?"fault active (synthetic)":"no active fault";
+  const wb=$("#hitl-badge"); wb.style.display=wait?"":"none"; wb.textContent=wait;
+}
+function path(i){const a=["observability"];i.handoffs.forEach(h=>a.push(h.to_agent));return a.join(" → ")}
+function renderIncTable(){
+  const rows=Object.values(S.incidents).sort((a,b)=>b.opened_at-a.opened_at).map(i=>`<tr><td>${esc(i.id)}</td><td>${esc(STATUS_LABEL[i.status]||i.status)}</td>
+   <td>${esc((i.breaches||[]).map(b=>b.label).join(", "))}</td><td>${esc(i.resolved_by||"-")}</td><td>${esc(path(i))}</td><td>${fmtT(i.opened_at)}</td></tr>`);
+  $("#inc-table tbody").innerHTML=rows.join("")||`<tr><td colspan="6" class="muted">No incidents yet - inject a scenario.</td></tr>`;
+}
+
+/* ---------- agent live view ---------- */
+function buildLanes(){
+  $("#lanes").innerHTML=AG.map(([k,n,c])=>`<div class="lane"><header><b style="border-left:3px solid ${css(c)};padding-left:6px">${n}</b><span class="pill" id="ls-${k}">idle</span></header><div class="feed" id="lf-${k}"></div></div>`).join("");
+}
+const TAGC={alert:"--crit",step:"--s1",tool:"--s4",rag:"--s3",llm:"--muted",handoff:"--s5",error:"--crit",status:"--s6"};
+function evHtml(e){
+  const c=css(TAGC[e.type]||"--muted");
+  let extra="";
+  if(e.type==="handoff"&&e.data.handoff){const h=e.data.handoff;
+    extra=`<details open><summary>handoff ${esc(h.id)} (confidence ${h.confidence})</summary><div class="card"><b>${esc(h.from_agent)} → ${esc(h.to_agent)}</b><br>${esc(h.summary)}<br><span class="muted">evidence:</span> ${esc(h.evidence.join(" | "))}<br><span class="muted">actions:</span> ${esc(h.actions_taken.join("; "))}<br><span class="muted">next:</span> ${esc(h.recommended_next_step)}</div></details>`;}
+  const msg=e.type==="handoff"?"":esc(e.message);
+  return `<div class="ev"><span class="t">${fmtT(e.ts)}</span><span class="tag" style="color:${c};border-color:${c}">${esc(e.type.toUpperCase())}</span>${e.incident_id?`<span class="muted">${esc(e.incident_id)} </span>`:""}${msg}${extra}</div>`;
+}
+function pushEvent(e){
+  S.events.push(e); if(S.events.length>600)S.events.shift();
+  const lane=AG.some(a=>a[0]===e.agent)?e.agent:"human";
+  const f=$("#lf-"+lane); if(!f)return;
+  const stick=f.scrollTop+f.clientHeight>=f.scrollHeight-30;
+  f.insertAdjacentHTML("beforeend",evHtml(e)); if(f.children.length>200)f.firstChild.remove();
+  if(stick)f.scrollTop=f.scrollHeight;
+  const s=$("#ls-"+lane); if(s){s.textContent=e.type==="handoff"?"handoff sent":"working";s.className="pill warn";clearTimeout(s._t);s._t=setTimeout(()=>{s.textContent="idle";s.className="pill"},3500)}
+}
+function renderFlow(){
+  const inc=Object.values(S.incidents).sort((a,b)=>b.opened_at-a.opened_at)[0];
+  $("#flow-inc").textContent=inc?`${inc.id} - ${STATUS_LABEL[inc.status]||inc.status}`:"no incident yet";
+  const st=inc?inc.status:"";
+  const stage={detected:0,sre_investigating:1,escalated_rca:2,awaiting_human:3,resolved:4,closed:4}[st];
+  const nodes=[["Observability","threshold check"],["SRE","runbook + debug"],["RCA","hypotheses"],["Human","review / runbook"]];
+  let h="";nodes.forEach((n,i)=>{
+    const on=inc&&stage===i, done=inc&&(stage>i&&!(stage===4&&inc.resolved_by==="sre"&&i>=2));
+    h+=`<div class="node ${on?"on":""} ${done?"done":""}"><b>${n[0]}</b><div class="muted">${n[1]}</div><div>${on?"▶ working":done?"✓ done":""}</div></div>`; if(i<3)h+=`<span class="arrow">→</span>`;});
+  $("#flow").innerHTML=h;
+}
+
+/* ---------- KPI ---------- */
+function spark(a,status){
+  if(!a||a.length<2)return "";const W=120,H=24,mn=Math.min(...a),mx=Math.max(...a),r=(mx-mn)||1;
+  const d=a.map((v,i)=>(i?"L":"M")+(i/(a.length-1)*W).toFixed(1)+" "+(H-2-(v-mn)/r*(H-4)).toFixed(1)).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><path d="${d}" fill="none" stroke="${css("--muted")}" stroke-width="1.5"/></svg>`;
+}
+function kpiTile(k){
+  const col=k.status==="pass"?css("--good"):k.status==="fail"?css("--crit"):css("--muted");
+  const icon=k.status==="pass"?"✓ PASS":k.status==="fail"?"✕ FAIL":"— n/a";
+  const val=k.value===null?"-":k.value, tg=k.target===null?"":`target ${k.direction==="<="?"≤":"≥"} ${k.target}${k.unit?" "+k.unit:""}`;
+  return `<div class="kpi" title="${esc(k.help)}" style="border-left:3px solid ${col}"><div class="n">${esc(k.name)} <span class="muted">(n=${k.n})</span></div>
+   <div class="row" style="justify-content:space-between"><div class="val">${esc(val)}<span class="muted" style="font-size:12px"> ${esc(k.unit)}</span></div>${spark(k.spark,k.status)}</div>
+   <div class="tg">${tg} <span class="st ${k.status}" style="color:${col}">${icon}</span></div></div>`;
+}
+async function loadKpi(){
+  if(!$("#tab-kpi").classList.contains("active"))return;
+  try{ await renderKpi(); }catch(e){ $("#kpi-body").innerHTML=`<pre style="color:var(--crit)">KPI render error: ${esc(e.message)}</pre>`; }
+}
+async function renderKpi(){
+  const d=await api("/api/kpi"), s=d.summary;
+  $("#kpi-summary").innerHTML=[["Incidents",s.incidents],["Injected scenarios",s.injected],["LLM calls",s.llm_calls+(s.mock?" (mock)":"")],["Tokens",s.tokens.toLocaleString()],["LLM cost (USD)","$"+s.cost_usd]]
+   .map(([n,v])=>`<div class="panel stat"><h3>${n}</h3><div class="big">${esc(v)}</div></div>`).join("");
+  const names={observability:["Observability agent","--s1"],sre:["Site Reliability agent","--s3"],rca:["Root Cause Analysis agent","--s6"]};
+  $("#kpi-body").innerHTML=Object.entries(d.agents).map(([a,cats])=>`<h2 style="border-left:3px solid ${css(names[a][1])};padding-left:8px">${names[a][0]}</h2><div class="kpi-grid">`+
+    ["system","process","quality"].map(c=>`<div><div class="muted" style="text-transform:uppercase;font-size:11px;margin-bottom:6px">${c}</div>${cats[c].map(kpiTile).join("")}</div>`).join("")+`</div>`).join("");
+}
+
+/* ---------- chat ---------- */
+async function sendChat(){
+  const i=$("#chat-in"), q=i.value.trim(); if(!q)return; i.value="";
+  const c=$("#chat"); c.insertAdjacentHTML("beforeend",`<div class="msg u">${esc(q)}</div>`);
+  const ph=document.createElement("div");ph.className="msg a";ph.textContent="thinking...";c.appendChild(ph);c.scrollTop=c.scrollHeight;
+  try{const r=await post("/api/chat",{message:q});
+    ph.innerHTML=esc(r.answer)+"<div>"+r.sources.map(s=>`<span class="src" title="score ${s.score}">${esc(s.id)} · ${esc(s.title)}</span>`).join("")+"</div>";}
+  catch(e){ph.textContent="Error: "+e.message}
+  c.scrollTop=c.scrollHeight;
+}
+$("#chat-send").onclick=sendChat; $("#chat-in").onkeydown=e=>{if(e.key==="Enter")sendChat()};
+
+/* ---------- HITL / runbook ---------- */
+const actOpts=(sel)=>`<option value="">(none - manual only)</option>`+S.actions.map(a=>`<option value="${esc(a.id)}" ${a.id===sel?"selected":""}>${esc(a.id)} - ${esc(a.desc)}</option>`).join("");
+const causeOpts=(sel)=>Object.entries(S.causes).map(([k,v])=>`<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(v)}</option>`).join("");
+let formDirty=false;
+function renderHitl(){
+  if(formDirty&&$("#tab-hitl").classList.contains("active"))return;
+  const wait=Object.values(S.incidents).filter(i=>i.status==="awaiting_human");
+  $("#queue").innerHTML=wait.map(i=>{const t=i.hypotheses[0]||{};return `<div class="panel" data-inc="${esc(i.id)}" style="margin-bottom:10px">
+   <h3><span><b>${esc(i.id)}</b> - RCA report</span><span class="v">judge relevance ${esc(i.rca.judge_score??"-")}/5 · evidence grounded ${Math.round((i.rca.grounded_ratio||0)*100)}%${i.rca.degraded?" · ⚠ heuristic fallback":""}</span></h3>
+   <div class="muted">Timeline</div><ol style="margin:2px 0 6px 18px;padding:0">${(i.rca.timeline||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+   ${i.hypotheses.map((h,n)=>`<div class="card"><b>#${n+1} ${esc(h.title)}</b> <span class="muted">(${esc(h.root_cause_key)}, confidence ${h.confidence})</span><br>${esc(h.explanation)}
+     <div class="muted">evidence</div><ul style="margin:2px 0 4px 18px;padding:0">${h.evidence.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>
+     <b>Proposed fix:</b> ${esc(h.proposed_fix)} ${h.suggested_action?`<span class="src">${esc(h.suggested_action)}</span>`:""}<br><span class="muted">Prevent: ${esc(h.preventive_measures.join("; "))}</span></div>`).join("")}
+   <div class="cols"><div><label>Decision</label><select class="f-dec"><option value="approve">Approve top hypothesis</option><option value="edit">Edit (override cause / action)</option><option value="reject">Reject (manual fix)</option></select>
+     <label>Root cause (for edit)</label><select class="f-cause">${causeOpts(t.root_cause_key)}</select>
+     <label>Remediation action</label><select class="f-act">${actOpts(t.suggested_action)}</select>
+     <label>Notes</label><textarea class="f-notes"></textarea></div>
+     <div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="f-addrb" style="width:auto" checked> Also add a runbook entry for this failure mode</label>
+     <label>Runbook title</label><input class="f-rbt" value="${esc(t.title||"")}"><label>Symptoms (what SRE will search on)</label><textarea class="f-rbs">${esc((i.breaches||[]).map(b=>b.label+" breach").join(", ")+". "+((t.evidence||[]).join(". ")))}</textarea>
+     <label>Fix steps</label><textarea class="f-rbf">${esc(t.proposed_fix||"")}</textarea></div></div>
+   <div class="row" style="margin-top:8px"><button class="btn primary f-go">Submit review</button><span class="f-msg muted"></span></div></div>`}).join("")||`<div class="muted">Nothing awaiting review.</div>`;
+  $$("#queue .panel").forEach(p=>{p.oninput=()=>formDirty=true; p.querySelector(".f-go").onclick=()=>submitReview(p)});
+  const rev=Object.values(S.incidents).filter(i=>i.review);
+  $("#rev-table tbody").innerHTML=rev.map(i=>`<tr><td>${esc(i.id)}</td><td>${esc(i.review.decision)}</td><td>${esc(S.causes[i.review.root_cause_key]||i.review.root_cause_key)}</td><td>${esc(S.causes[i.truth_cause]||i.truth_cause)}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">none yet</td></tr>`;
+  $("#rb-table tbody").innerHTML=S.runbook.map(r=>`<tr><td>${esc(r.id)}</td><td><b>${esc(r.title)}</b><div class="muted">${esc(r.fix)}</div></td><td>${esc(r.action||"manual")}</td><td>${esc(r.source)}</td></tr>`).join("");
+}
+function renderRbForm(){
+  $("#rb-form").innerHTML=`<label>Title</label><input id="rb-t"><label>Symptoms</label><textarea id="rb-s"></textarea><label>Fix</label><textarea id="rb-f"></textarea>
+   <label>Automated (simulated) action</label><select id="rb-a">${actOpts("")}</select><div class="row" style="margin-top:8px"><button class="btn primary" id="rb-go">Add &amp; re-index</button><span id="rb-msg" class="muted"></span></div>`;
+  $("#rb-go").onclick=async()=>{try{await post("/api/runbook",{title:$("#rb-t").value,symptoms:$("#rb-s").value,fix:$("#rb-f").value,action:$("#rb-a").value||null});
+    $("#rb-msg").textContent="added";["#rb-t","#rb-s","#rb-f"].forEach(s=>$(s).value="");await refreshRunbook()}catch(e){$("#rb-msg").textContent=e.message}};
+}
+async function refreshRunbook(){S.runbook=await api("/api/runbook");formDirty=false;renderHitl()}
+async function submitReview(p){
+  const msg=p.querySelector(".f-msg");
+  try{
+    if(p.querySelector(".f-addrb").checked){
+      const t=p.querySelector(".f-rbt").value, s=p.querySelector(".f-rbs").value, f=p.querySelector(".f-rbf").value;
+      if(t&&s&&f) await post("/api/runbook",{title:t,symptoms:s,fix:f,action:p.querySelector(".f-act").value||null});
+    }
+    await post(`/api/incidents/${p.dataset.inc}/review`,{decision:p.querySelector(".f-dec").value,notes:p.querySelector(".f-notes").value,
+      root_cause_key:p.querySelector(".f-cause").value||null,action:p.querySelector(".f-act").value||null});
+    formDirty=false; await refreshRunbook();
+  }catch(e){msg.textContent=e.message}
+}
+
+/* ---------- scenario controls ---------- */
+function buildControls(){
+  $("#scen-btns").innerHTML=S.scenarios.map(s=>`<button class="btn" data-s="${esc(s.id)}">${esc(s.name)}</button>`).join("");
+  $("#scen-btns").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    try{await post("/api/trigger",{scenario:b.dataset.s});$("#trig-msg").textContent="Injected: "+b.textContent}catch(err){$("#trig-msg").textContent=err.message}};
+  $("#auto-run").onchange=e=>post("/api/auto",{seconds:e.target.checked?45:0});
+  $("#table-view").onchange=renderTable;
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  const st=await api("/api/state"); Object.assign(S,{metrics:st.metrics,th:st.thresholds,runbook:st.runbook,actions:st.actions,causes:st.causes,scenarios:st.scenarios,cfg:st.config,fault:st.fault_active});
+  st.incidents.forEach(i=>S.incidents[i.id]=i);
+  $("#pill-mode").className="pill "+(st.config.mock?"warn":"ok"); $("#pill-mode").textContent=st.config.mock?"MOCK LLM (offline)":"live LLM";
+  $("#pill-model").textContent=st.config.model; $("#auto-run").checked=st.config.auto_run_seconds>0;
+  Object.keys(S.th.metrics).forEach(mkChart); buildLanes(); buildControls(); renderRbForm();
+  st.events.forEach(pushEvent); renderStats(); renderIncTable(); renderFlow(); renderHitl(); drawCharts();
+  const es=new EventSource("/api/stream");
+  es.addEventListener("metric",e=>{S.metrics.push(JSON.parse(e.data));if(S.metrics.length>300)S.metrics.shift();drawCharts()});
+  es.addEventListener("event",e=>{const ev=JSON.parse(e.data);pushEvent(ev);
+    if(ev.agent==="system"||ev.type==="status"){api("/api/state").then(s=>{S.fault=s.fault_active;renderStats()})}});
+  es.addEventListener("incident",e=>{const i=JSON.parse(e.data);S.incidents[i.id]=i;renderStats();renderIncTable();renderFlow();renderHitl();
+    if(i.status==="awaiting_human"||i.status==="resolved"||i.status==="closed"){api("/api/state").then(s=>{S.fault=s.fault_active;renderStats()});loadKpi()}});
+  es.onerror=()=>{$("#pill-mode").className="pill bad";$("#pill-mode").textContent="stream disconnected - retrying"};
+  setInterval(loadKpi,5000);
+  const hb=location.hash&&document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`); if(hb)hb.click();
+  window.addEventListener("resize",drawCharts);
+}
+boot().catch(e=>{document.body.insertAdjacentHTML("afterbegin",`<pre style="color:#dc3c3d">Failed to load: ${esc(e.message)}</pre>`)});
+</script>
+</body>
+</html>

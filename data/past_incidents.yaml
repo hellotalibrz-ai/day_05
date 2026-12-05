@@ -1,0 +1,15 @@
+- id: INC-2025-014
+  title: Checkout latency after cache node loss
+  symptoms: latency p95 elevated, cache misses, database load increased
+  root_cause: cache cluster lost a node and clients did not rebalance
+  resolution: Restarted cache clients and re-seeded hot keys. Added client-side rebalancing.
+- id: INC-2025-031
+  title: Payments errors during provider degradation
+  symptoms: error rate increase, upstream timeouts, retries piling up, queue depth growth
+  root_cause: third-party payment provider degraded, no circuit breaker in place
+  resolution: Provider recovered after 40 minutes. Postmortem action - add circuit breaker and fallback provider. This class of incident has no runbook fix yet.
+- id: INC-2025-047
+  title: Intermittent connection resets under load
+  symptoms: connection reset, dropped packets, sporadic errors, cpu normal, kernel messages
+  root_cause: unknown at time of writing - suspected network layer
+  resolution: Self-recovered after traffic dropped. Root cause not established.
